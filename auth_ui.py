@@ -628,6 +628,30 @@ _KEYBOARD_JS = """
   };
   doc.addEventListener('keydown', handler, true);
   win.__repochatKeyHandler = handler;
+
+  /* Hand-off: fade the auth screen the instant LOG IN is pressed so the
+     Streamlit rerun never paints the login page on top of the sidebar.
+     The overlay removes itself as soon as the auth panel is gone, or
+     after 2.5s if login failed (wrong password etc.). */
+  doc.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('.st-key-login_submit')) { return; }
+    if (doc.getElementById('rc-handoff')) { return; }
+    var d = doc.createElement('div');
+    d.id = 'rc-handoff';
+    d.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:#05070d;' +
+                      'opacity:0;transition:opacity 180ms ease;z-index:2147483000;pointer-events:none;';
+    doc.body.appendChild(d);
+    requestAnimationFrame(function () { d.style.opacity = '1'; });
+    var started = Date.now();
+    var iv = setInterval(function () {
+      var done = !doc.querySelector('.st-key-auth_panel') || (Date.now() - started > 2500);
+      if (!done) { return; }
+      clearInterval(iv);
+      d.style.opacity = '0';
+      setTimeout(function () { if (d.parentNode) { d.parentNode.removeChild(d); } }, 260);
+    }, 120);
+  }, true);
 })();
 </script>
 """

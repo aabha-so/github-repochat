@@ -36,3 +36,6 @@ Thumbs.db
 *.pkl
 repos/
 *.log
+
+# Local ChromaDB semantic cache
+query_history/

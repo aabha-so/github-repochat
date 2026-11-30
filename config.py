@@ -50,6 +50,11 @@ MAX_FILES: int = 300
 MAX_FILE_SIZE_BYTES: int = 100 * 1024  # 100 KB
 INDEX_DIR: Path = Path("./index")
 
+# Semantic cache: cosine similarity needed to reuse a past answer
+SEMANTIC_CACHE_THRESHOLD: float = 0.90
+# Persistent folder for the "query_history" cache collection (separate from repo indexes)
+QUERY_HISTORY_DIR: Path = Path("./query_history")
+
 # Ignored directory names
 IGNORED_DIRS: set[str] = {
     ".git",

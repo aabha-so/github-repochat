@@ -11,3 +11,7 @@ toolbarMode="minimal"
 
 [server]
 enableStaticServing = true
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false

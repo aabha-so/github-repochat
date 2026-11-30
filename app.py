@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 
+import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -25,6 +26,8 @@ from auth import create_user, verify_user, delete_conversation, load_chat_histor
 from indexer import get_index_path, index_repository
 from loader import RepoTooLargeError, load_repository
 from graph import build_repo_graph
+from retriever import ask_groq
+import semantic_cache
 
 
 def init_session_state() -> None:
@@ -33,7 +36,7 @@ def init_session_state() -> None:
         "messages": [], "repo_url": "", "index_path": None, "owner": "", "repo": "",
         "commit_sha": "", "files": [], "collection": None, "logged_in_user": None,
         "auth_screen": "welcome", "view": "chat", "answer_style": "Concise", "top_k": 5,
-        "show_sources": True,
+        "show_sources": True, "build_prompt_cache": {},
     }
     for key, val in defaults.items():
         if key not in st.session_state:
@@ -72,30 +75,6 @@ def run_agent(query: str, chat_history: list[dict[str, str]], index_path: str) -
         "steps": steps,
     }
 
-
-def describe_steps(steps: list[tuple[str, dict]]) -> list[str]:
-    """Turn per-node graph updates into short human-readable lines."""
-    lines = []
-    for node, values in steps:
-        if node == "route":
-            lines.append(
-                "**route** — greeting, answered directly"
-                if values.get("is_direct")
-                else "**route** — question is about the repo, retrieving code"
-            )
-        elif node == "retrieve":
-            lines.append(f"**retrieve** — fetched {len(values.get('chunks') or [])} candidate sections")
-        elif node == "grade":
-            lines.append(
-                "**grade** — best score too low, rewriting the query"
-                if values.get("needs_rewrite")
-                else "**grade** — retrieval scores look good"
-            )
-        elif node == "rewrite":
-            lines.append(f"**rewrite** — query simplified to “{values.get('query', '')}”")
-        elif node == "generate":
-            lines.append("**generate** — wrote the answer from the retrieved code")
-    return lines or ["No agent steps recorded."]
 
 # ──────────────────────────────────────────────
 # Login / Sign-up Gate (retro horror menu flow)
@@ -219,6 +198,34 @@ with st.sidebar:
                 delete_conversation(st.session_state.logged_in_user, repo_key)
                 st.rerun()
 
+    # ── Vector DB viewer ──
+    with st.expander("Vector DB", expanded=False):
+        try:
+            v_collection = semantic_cache.get_collection()
+            v_total = v_collection.count()
+            v_rows = semantic_cache.list_entries(st.session_state.logged_in_user)
+        except Exception as exc:
+            st.caption(f"query_history unavailable: {exc}")
+            v_total, v_rows = 0, []
+        st.caption(f"query_history — {v_total} entries ({len(v_rows)} yours)")
+        if st.session_state.collection:
+            st.caption(f"repo_chunks — {st.session_state.collection.count()} chunks")
+        if v_rows:
+            st.dataframe(
+                pd.DataFrame(
+                    [{"question": r["question"], "repo": r["repo_key"], "timestamp": r["timestamp"]}
+                     for r in v_rows]
+                ),
+                use_container_width=True, height=160, hide_index=True,
+            )
+        test_query = st.text_input(
+            "Test a question", key="vdb_test_query",
+            placeholder="Type a question, see similar past ones",
+        )
+        if test_query.strip():
+            for match in semantic_cache.top_similar(st.session_state.logged_in_user, test_query, k=3):
+                st.markdown(f"**{match['similarity']:.3f}** — {match['question']}")
+
 # ──────────────────────────────────────────────
 # Dialogs: About & Settings
 # ──────────────────────────────────────────────
@@ -297,16 +304,149 @@ def show_settings_dialog() -> None:
         st.rerun()
 
 # ──────────────────────────────────────────────
-# Fixed Top Action Bar (How to use & Settings)
+# Build prompt (reverse-engineer an indexed repo)
+# ──────────────────────────────────────────────
+_PROMPT_INSTRUCTION = """You are a senior software architect.
+Reverse-engineer the GitHub repository described below into ONE self-contained prompt that another AI coding agent can use to rebuild the project from scratch.
+
+Rules:
+- Output only the prompt text, ready to copy. No preamble such as "here is the prompt".
+- Start with a short product summary: what it is, who it is for, and its core features.
+- Then the technical specification: languages, frameworks, libraries, architecture, and how the pieces fit together.
+- Then a file-by-file blueprint: directories and important files, with one line on each file's responsibility.
+- Then the required behaviour: features, key algorithms, data flow, and edge cases.
+- Then setup and run instructions, including environment variables.
+- Be concrete and grounded in the evidence below. Do not invent files or features.
+- Use Markdown headings and bullet points. Aim for 400-800 words.
+
+REPOSITORY EVIDENCE:
+"""
+
+_PROMPT_KEY_FILES = {
+    "readme.md", "readme.rst", "readme.txt", "readme", "package.json",
+    "requirements.txt", "pyproject.toml", "setup.py", "setup.cfg",
+    "cargo.toml", "go.mod", "pom.xml", "build.gradle", "composer.json",
+    "gemfile", "dockerfile", "docker-compose.yml", "makefile", ".env.example",
+    "main.py", "app.py", "index.js", "index.ts", "server.js", "server.ts",
+    "manage.py", "main.go", "main.rs", "src/main.py", "src/app.py",
+}
+
+
+def _file_field(item, name: str) -> str:
+    """Read a field from a LoadedFile dataclass or a plain dict."""
+    if isinstance(item, dict):
+        return item.get(name, "") or ""
+    return getattr(item, name, "") or ""
+
+
+def _files_from_collection(collection) -> list[dict[str, str]]:
+    """Reconstruct approximate file contents from indexed chunks (cached indexes)."""
+    result = collection.get(include=["documents", "metadatas"])
+    grouped: dict[str, list[str]] = {}
+    for doc, meta in zip(result.get("documents") or [], result.get("metadatas") or []):
+        path = (meta or {}).get("file_path")
+        if path:
+            grouped.setdefault(path, []).append(doc or "")
+    return [{"path": path, "content": "\n\n".join(chunks)} for path, chunks in grouped.items()]
+
+
+def build_repo_context(files: list, repo_label: str, max_chars: int = 12000) -> str:
+    """Compact repo evidence: file tree plus README, config, and entry-point files."""
+    paths = sorted(p for p in (_file_field(f, "path") for f in files) if p)
+    tree = "\n".join(paths[:500])
+    if len(paths) > 500:
+        tree += f"\n... and {len(paths) - 500} more files"
+    parts = [f"REPOSITORY: {repo_label}", f"FILE TREE ({len(paths)} files):\n{tree}"]
+
+    def priority(path: str) -> tuple[int, int, str]:
+        name = path.lower()
+        base = name.rsplit("/", 1)[-1]
+        if base.startswith("readme"):
+            return (0, len(path), name)
+        if name in _PROMPT_KEY_FILES:
+            return (1, len(path), name)
+        return (2, len(path), name)
+
+    budget = max_chars - len(parts[0]) - len(parts[1])
+    for item in sorted(files, key=lambda f: priority(_file_field(f, "path"))):
+        path = _file_field(item, "path")
+        content = _file_field(item, "content").strip()
+        if not path or not content or path.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf")):
+            continue
+        if len(content) > 4000:
+            content = content[:4000] + "\n... [truncated]"
+        block = f"\n\n===== FILE: {path} =====\n{content}"
+        if len(block) > budget:
+            continue
+        parts.append(block)
+        budget -= len(block)
+    return "".join(parts)
+
+
+def generate_build_prompt(files: list, repo_label: str) -> str:
+    """One LLM call: turn repo evidence into a copy-ready rebuild prompt."""
+    context = build_repo_context(files, repo_label)
+    return ask_groq(_PROMPT_INSTRUCTION + context).strip()
+
+
+def _clear_cached_prompt(repo_key: str) -> None:
+    """Drop the cached prompt so the dialog regenerates it on the next run."""
+    st.session_state.setdefault("build_prompt_cache", {}).pop(repo_key, None)
+
+
+@st.dialog("Build prompt", width="large")
+def show_build_prompt_dialog() -> None:
+    """Reverse-engineer the indexed repository into a prompt for rebuilding it."""
+    if not st.session_state.index_path:
+        st.info("Index a repository first, then I can reverse-engineer it into a prompt.")
+        return
+
+    repo_label = f"{st.session_state.owner}/{st.session_state.repo}"
+    repo_key = f"{repo_label}@{st.session_state.commit_sha}"
+    cache = st.session_state.setdefault("build_prompt_cache", {})
+
+    files = st.session_state.get("files") or []
+    if not files and st.session_state.get("collection") is not None:
+        try:
+            files = _files_from_collection(st.session_state.collection)
+        except Exception:
+            files = []
+    if not files:
+        st.warning("File contents aren't available for this repository. Re-index it from Settings, then try again.")
+        return
+
+    if repo_key not in cache:
+        with st.spinner("Reading the codebase and drafting a rebuild prompt..."):
+            try:
+                cache[repo_key] = generate_build_prompt(files, repo_label)
+            except Exception as exc:
+                st.error(f"Could not build the prompt: {exc}")
+                return
+
+    st.caption(
+        f"Reverse-engineered from {repo_label}. Paste it into any AI coding tool to rebuild the project."
+    )
+    st.code(cache[repo_key], language="markdown")
+
+    st.button(
+        "Regenerate", key="btn_regen_build_prompt",
+        on_click=_clear_cached_prompt, args=(repo_key,),
+    )
+
+# ──────────────────────────────────────────────
+# Fixed Top Action Bar (How to use, Settings & Build prompt)
 # ──────────────────────────────────────────────
 with st.container(key="topbar"):
-    bar_about, bar_settings = st.columns(2, gap="small")
+    bar_about, bar_settings, bar_prompt = st.columns(3, gap="small")
     with bar_about:
         if st.button("", icon=":material/info:", key="btn_about"):
             show_about_dialog()
     with bar_settings:
         if st.button("", icon=":material/settings:", key="btn_settings"):
             show_settings_dialog()
+    with bar_prompt:
+        if st.button("", icon=":material/auto_awesome:", key="btn_build_prompt"):
+            show_build_prompt_dialog()
 
 # Scroll to top after indexing completes or New chat
 _SCROLL_JS = (
@@ -407,20 +547,47 @@ if current_prompt:
         st.error("Missing required secret: 'GROQ_API_KEY'. Please configure GROQ_API_KEY in your environment variables or secrets.")
     else:
         components.html(_SCROLL_BOTTOM_JS, height=0, width=0)
+        repo_key = f"{st.session_state.owner}/{st.session_state.repo}@{st.session_state.commit_sha}"
+        cached = None
+        if not st.session_state.get("force_regen"):
+            try:
+                cached = semantic_cache.find_similar(
+                    st.session_state.logged_in_user, repo_key, current_prompt
+                )
+            except Exception:
+                cached = None
+            if cached and cached["similarity"] < config.SEMANTIC_CACHE_THRESHOLD:
+                cached = None
         with st.chat_message("assistant"):
-            with st.status("Searching codebase...", expanded=False) as status:
-                status.update(label="Running the agent workflow...", state="running")
-                chat_history = [m for m in st.session_state.messages[:-1]]
-                result = run_agent(current_prompt, chat_history, st.session_state.index_path)
-                citations = list(dict.fromkeys(c["file_path"] for c in result["sources"]))
-                status.update(label=f"Found {len(result['sources'])} relevant sections", state="complete")
+            if cached:
+                # Semantic cache hit — reuse the stored answer, skip the LLM call.
+                answer = cached["answer"]
+                citations = json.loads(cached["sources"] or "[]")
+                st.caption(f"From your history (similarity {cached['similarity']:.2f})")
+                st.markdown(answer, unsafe_allow_html=True)
+                if st.button("Regenerate", key="btn_regenerate"):
+                    st.session_state.force_regen = True
+                    st.rerun()
+            else:
+                st.session_state.force_regen = False
+                with st.status("Searching codebase...", expanded=False) as status:
+                    status.update(label="Running the agent workflow...", state="running")
+                    chat_history = [m for m in st.session_state.messages[:-1]]
+                    result = run_agent(current_prompt, chat_history, st.session_state.index_path)
+                    citations = list(dict.fromkeys(c["file_path"] for c in result["sources"]))
+                    status.update(label=f"Found {len(result['sources'])} relevant sections", state="complete")
 
-            # graph.py returns the whole answer from a single LLM call — no token stream.
-            st.markdown(result["answer"], unsafe_allow_html=True)
+                # graph.py returns the whole answer from a single LLM call — no token stream.
+                answer = result["answer"]
+                st.markdown(answer, unsafe_allow_html=True)
 
-            with st.expander("How this answer was found"):
-                for line in describe_steps(result["steps"]):
-                    st.markdown(line)
+                try:
+                    semantic_cache.store(
+                        st.session_state.logged_in_user, repo_key,
+                        current_prompt, answer, citations,
+                    )
+                except Exception:
+                    pass
 
             if citations and st.session_state.get("show_sources", True):
                 chips_html = "".join([f'<span class="source-chip">{path}</span>' for path in citations])
@@ -429,13 +596,13 @@ if current_prompt:
                     unsafe_allow_html=True
                 )
 
-        st.session_state.messages.append({"role": "assistant", "content": result["answer"], "citations": citations})
+        st.session_state.messages.append({"role": "assistant", "content": answer, "citations": citations})
         save_chat_turn(
             st.session_state.logged_in_user,
-            f"{st.session_state.owner}/{st.session_state.repo}@{st.session_state.commit_sha}",
+            repo_key,
             st.session_state.repo_url,
             current_prompt,
-            result["answer"],
+            answer,
             citations,
         )
         st.rerun()
