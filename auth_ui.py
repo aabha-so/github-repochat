@@ -382,6 +382,13 @@ def _inject_style() -> None:
     color: rgba(160, 180, 195, 0.45) !important;
     font-family: 'Share Tech Mono', monospace !important;
 }}
+
+/* Streamlit paints its own reveal-eye inside password fields; the retro
+   screen already has a SHOW/HIDE toggle, so hide the built-in one. */
+.st-key-auth_panel .stTextInput button[aria-label="Show password text"],
+.st-key-auth_panel .stTextInput button[aria-label="Hide password text"] {{
+    display: none !important;
+}}
 .st-key-auth_panel .stTextInput > label,
 .st-key-auth_panel .stTextInput label[data-testid="stWidgetLabel"] {{
     display: block !important;
@@ -629,28 +636,32 @@ _KEYBOARD_JS = """
   doc.addEventListener('keydown', handler, true);
   win.__repochatKeyHandler = handler;
 
-  /* Hand-off: fade the auth screen the instant LOG IN is pressed so the
+  /* Hand-off: fade a night-coloured cover the instant LOG IN is pressed so the
      Streamlit rerun never paints the login page on top of the sidebar.
-     The overlay removes itself as soon as the auth panel is gone, or
-     after 2.5s if login failed (wrong password etc.). */
+     The fade is a CSS animation in the PARENT document, so it completes even
+     though this auth iframe is destroyed by the rerun. The parent timer only
+     tidies up the element; if it never fires the overlay is already invisible
+     and click-through. */
+  if (!doc.getElementById('rc-handoff-style')) {
+    var st = doc.createElement('style');
+    st.id = 'rc-handoff-style';
+    st.textContent = '@keyframes rc-handoff-fade{0%{opacity:0}7%{opacity:1}74%{opacity:1}100%{opacity:0;visibility:hidden}}';
+    doc.head.appendChild(st);
+  }
   doc.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest || !t.closest('.st-key-login_submit')) { return; }
-    if (doc.getElementById('rc-handoff')) { return; }
+    var old = doc.getElementById('rc-handoff');
+    if (old) { old.remove(); }
     var d = doc.createElement('div');
     d.id = 'rc-handoff';
     d.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:#05070d;' +
-                      'opacity:0;transition:opacity 180ms ease;z-index:2147483000;pointer-events:none;';
+                      'opacity:0;pointer-events:none;z-index:2147483000;' +
+                      'animation:rc-handoff-fade 2s ease forwards;';
     doc.body.appendChild(d);
-    requestAnimationFrame(function () { d.style.opacity = '1'; });
-    var started = Date.now();
-    var iv = setInterval(function () {
-      var done = !doc.querySelector('.st-key-auth_panel') || (Date.now() - started > 2500);
-      if (!done) { return; }
-      clearInterval(iv);
-      d.style.opacity = '0';
-      setTimeout(function () { if (d.parentNode) { d.parentNode.removeChild(d); } }, 260);
-    }, 120);
+    try {
+      win.setTimeout(function () { if (d.parentNode) { d.parentNode.removeChild(d); } }, 2200);
+    } catch (err) {}
   }, true);
 })();
 </script>
