@@ -48,7 +48,13 @@ init_session_state()
 # ──────────────────────────────────────────────
 # Agent workflow (LangGraph)
 # ──────────────────────────────────────────────
-def run_agent(query: str, chat_history: list[dict[str, str]], index_path: str) -> dict:
+def run_agent(
+    query: str,
+    chat_history: list[dict[str, str]],
+    index_path: str,
+    top_k: int = 5,
+    answer_style: str = "Concise",
+) -> dict:
     """Run graph.py and return the UI shape: answer, sources, best_effort, steps."""
     graph, _ = build_repo_graph()
     inputs = {
@@ -60,6 +66,8 @@ def run_agent(query: str, chat_history: list[dict[str, str]], index_path: str) -
         "is_direct": False,
         "rewrite_count": 0,
         "answer": "",
+        "top_k": top_k,
+        "answer_style": answer_style,
     }
     state = dict(inputs)
     steps: list[tuple[str, dict]] = []
@@ -573,7 +581,13 @@ if current_prompt:
                 with st.status("Searching codebase...", expanded=False) as status:
                     status.update(label="Running the agent workflow...", state="running")
                     chat_history = [m for m in st.session_state.messages[:-1]]
-                    result = run_agent(current_prompt, chat_history, st.session_state.index_path)
+                    result = run_agent(
+                        current_prompt,
+                        chat_history,
+                        st.session_state.index_path,
+                        top_k=st.session_state.top_k,
+                        answer_style=st.session_state.answer_style,
+                    )
                     citations = list(dict.fromkeys(c["file_path"] for c in result["sources"]))
                     status.update(label=f"Found {len(result['sources'])} relevant sections", state="complete")
 

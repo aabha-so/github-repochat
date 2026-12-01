@@ -70,6 +70,7 @@ def build_rag_prompt(
     max_chunks: int = 5,
     max_turns: int = 4,
     best_effort: bool = False,
+    answer_style: str = "Concise",
 ) -> str:
     """Construct full RAG prompt incorporating context chunks and recent chat history."""
     context_str = format_context_chunks(chunks, max_chunks=max_chunks)
@@ -92,6 +93,9 @@ def build_rag_prompt(
 
     sections.append(f"Repository Context:\n{context_str}")
     sections.append(f"User Question:\n{query.strip()}")
-    sections.append("Answer (remember to cite source file paths and explain simply):")
+    if answer_style == "Detailed":
+        sections.append("Answer (provide a thorough, detailed explanation with code examples where helpful, and cite source file paths):")
+    else:
+        sections.append("Answer (remember to cite source file paths and explain simply):")
 
     return "\n\n".join(sections)
