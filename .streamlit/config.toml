@@ -1,9 +1,9 @@
 [theme]
 base="dark"
-primaryColor="#95FF3C"
-backgroundColor="#0A1B2D"
-secondaryBackgroundColor="#121D38"
-textColor="#E8EEFF"
+primaryColor="#5FF3C8"
+backgroundColor="#06121B"
+secondaryBackgroundColor="#0A1724"
+textColor="#E6F2F5"
 font="sans serif"
 
 [client]

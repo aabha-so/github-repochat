@@ -1,33 +1,37 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&family=JetBrains+Mono:wght@400;500&display=swap');
 
 /* ═══════════════════════════════════════════════════════
-   Design Tokens - Night Watch
-   Deep indigo night, lamp-mint accents, hazard-yellow highlights
+   Design Tokens — Night Forest Glass
+   Forest wallpaper behind translucent navy panels, teal accents
    ═══════════════════════════════════════════════════════ */
 :root {
-    --page-bg: #0A1B2D;
-    --page-bg-subtle: #0E1730;
-    --surface: #121D38;
-    --surface-hover: #17233F;
-    --surface-border: #23325A;
-    --surface-border-hover: #33477A;
-    --sidebar-bg: #081524;
+    /* Fallback colour behind the wallpaper */
+    --page-bg: #06121B;
+    --page-bg-subtle: rgba(8, 20, 33, 0.72);
 
-    --ink: #E8EEFF;
-    --ink-secondary: #A9B7D8;
-    --ink-tertiary: #6B7BA3;
-    --ink-faint: #23325A;
+    /* Glass surfaces — deep navy, ~75–85% opaque */
+    --surface: rgba(9, 21, 35, 0.78);
+    --surface-hover: rgba(16, 33, 51, 0.84);
+    --surface-border: rgba(126, 178, 196, 0.26);
+    --surface-border-hover: rgba(146, 205, 222, 0.46);
+    --sidebar-bg: rgba(5, 14, 24, 0.86);
+    --glass-blur: saturate(140%) blur(16px);
 
-    --accent: #95FF3C;
-    --accent-hover: #7BE62E;
-    --accent-soft: rgba(149, 255, 60, 0.10);
-    --accent-glow: rgba(149, 255, 60, 0.25);
+    --ink: #E6F2F5;
+    --ink-secondary: #A8C2CC;
+    --ink-tertiary: #71909E;
+    --ink-faint: rgba(126, 178, 196, 0.26);
+
+    --accent: #5FF3C8;
+    --accent-hover: #34E0B0;
+    --accent-soft: rgba(95, 243, 200, 0.12);
+    --accent-glow: rgba(95, 243, 200, 0.26);
 
     --warn: #F5CB4C;
     --warn-soft: rgba(245, 203, 76, 0.12);
     --danger: #FF5D6C;
 
-    --radius-card: 16px;
+    --radius-card: 14px;
     --radius-input: 12px;
     --radius-pill: 999px;
 
@@ -79,18 +83,23 @@
 }
 
 /* ═══════════════════════════════════════════════════════
-   Page Foundation
+   Page Foundation — forest wallpaper backdrop
    ═══════════════════════════════════════════════════════ */
 .stApp {
     background:
-        radial-gradient(900px 520px at 72% 4%, rgba(149, 255, 60, 0.08), transparent 62%),
-        radial-gradient(760px 440px at 12% 0%, rgba(61, 90, 254, 0.12), transparent 62%),
-        var(--page-bg) !important;
-    background-attachment: fixed !important;
+        linear-gradient(180deg, rgba(3, 10, 17, 0.48) 0%, rgba(3, 10, 17, 0.26) 38%, rgba(3, 10, 17, 0.30) 70%, rgba(3, 10, 17, 0.56) 100%),
+        url('app/static/main.png') center / cover no-repeat fixed !important;
+    background-color: var(--page-bg) !important;
     color: var(--ink) !important;
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace !important;
     -webkit-font-smoothing: antialiased !important;
     -moz-osx-font-smoothing: grayscale !important;
+}
+
+/* Let the wallpaper show through the app shell */
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+    background: transparent !important;
 }
 
 /* Transparent header so sidebar toggle stays accessible */
@@ -100,12 +109,33 @@
 }
 
 /* ═══════════════════════════════════════════════════════
+   Glass surfaces — translucent navy floating over the forest
+   ═══════════════════════════════════════════════════════ */
+.glass-card,
+.hero-hint,
+.st-key-topbar .stButton > button,
+[data-testid="stSidebar"],
+[data-testid="stChatMessage"],
+[data-testid="stChatInput"],
+[data-testid="stStatus"],
+[data-testid="stExpander"],
+[data-testid="stToast"],
+[data-testid="stDownloadButton"] button,
+[data-testid="stDialog"] [role="dialog"],
+[data-testid="stHorizontalBlock"] .stButton > button {
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* ═══════════════════════════════════════════════════════
    Sidebar
    ═══════════════════════════════════════════════════════ */
 [data-testid="stSidebar"] {
     background: var(--sidebar-bg) !important;
+    backdrop-filter: var(--glass-blur) !important;
+    -webkit-backdrop-filter: var(--glass-blur) !important;
     border-right: 1px solid var(--surface-border) !important;
-    box-shadow: 2px 0 24px rgba(0, 0, 0, 0.35) !important;
+    box-shadow: 10px 0 34px rgba(0, 0, 0, 0.40) !important;
 }
 
 [data-testid="stSidebar"] * {
@@ -214,9 +244,9 @@
     white-space: nowrap !important;
 }
 
-/* Secondary Button (Sidebar New Chat) */
+/* Secondary Button (Sidebar New Chat / history) */
 [data-testid="stSidebar"] div.stButton>button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]) {
-    background: var(--surface) !important;
+    background: rgba(10, 24, 38, 0.60) !important;
     border: 1px solid var(--surface-border) !important;
     color: var(--ink) !important;
     border-radius: 12px !important;
@@ -225,16 +255,24 @@
     height: 42px !important;
 }
 
+/* Restrained teal highlight for the active/hovered navigation entry */
 [data-testid="stSidebar"] div.stButton>button:not([kind="primary"]):hover {
-    border-color: var(--surface-border-hover) !important;
-    background: var(--surface-hover) !important;
+    border-color: rgba(95, 243, 200, 0.45) !important;
+    background: rgba(95, 243, 200, 0.10) !important;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32) !important;
 }
 
-/* Right-aligned Dialog */
+/* Right-aligned Dialog — glass panel */
 [data-testid="stDialog"] [role="dialog"] {
     margin-right: 24px !important;
     margin-left: auto !important;
+    background: rgba(6, 16, 26, 0.95) !important;
+    backdrop-filter: saturate(140%) blur(18px) !important;
+    -webkit-backdrop-filter: saturate(140%) blur(18px) !important;
+    border: 1px solid var(--surface-border) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.50) !important;
+    color: var(--ink) !important;
 }
 
 @media (max-width: 600px) {
@@ -249,7 +287,7 @@
 .glass-card {
     background: var(--surface) !important;
     border: 1px solid var(--surface-border) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.30), 0 6px 16px rgba(0, 0, 0, 0.18) !important;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28) !important;
     border-radius: var(--radius-card) !important;
     padding: 8px 14px !important;
     color: var(--ink) !important;
@@ -258,7 +296,7 @@
 
 .glass-card:hover {
     border-color: var(--surface-border-hover) !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.34) !important;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -310,7 +348,7 @@
 [data-testid="stFormSubmitButton"]>button[data-testid="stBaseButton-primary"] {
     background: var(--accent) !important;
     border-color: var(--accent) !important;
-    color: #0B2303 !important;
+    color: #04211A !important;
     box-shadow: 0 2px 8px var(--accent-glow) !important;
 }
 
@@ -323,14 +361,14 @@
     box-shadow: 0 4px 14px var(--accent-glow) !important;
 }
 
-/* Keep the primary button's inner label dark on the mint surface */
+/* Keep the primary button's inner label dark on the teal surface */
 .stButton>button[kind="primary"] p,
 .stButton>button[kind="primary"] span,
 .stButton>button[data-testid="stBaseButton-primary"] p,
 .stButton>button[data-testid="stBaseButton-primary"] span,
 [data-testid="stFormSubmitButton"]>button[kind="primary"] p,
 [data-testid="stFormSubmitButton"]>button[data-testid="stBaseButton-primary"] p {
-    color: #0B2303 !important;
+    color: #04211A !important;
 }
 
 /* Clean Form Wrapper */
@@ -347,6 +385,8 @@
     padding: 20px 24px !important;
     margin-bottom: 12px !important;
     border: 1px solid var(--surface-border) !important;
+    background: var(--surface) !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.26) !important;
     animation: fade-in-up 0.35s var(--ease-out-expo) both !important;
     transition: border-color var(--transition-medium) !important;
 }
@@ -355,18 +395,18 @@
     margin-bottom: 0 !important;
 }
 
-/* User messages: deep indigo tint with crisp border */
+/* User messages: deep teal-navy glass with a crisp border */
 [data-testid="stChatMessage"]:nth-child(even) {
-    background: rgba(61, 90, 254, 0.14) !important;
-    border-color: rgba(90, 120, 255, 0.30) !important;
+    background: rgba(14, 40, 56, 0.76) !important;
+    border-color: rgba(126, 178, 196, 0.34) !important;
     color: var(--ink) !important;
 }
 
-/* Assistant messages: navy card with soft shadow */
+/* Assistant messages: navy glass with a soft ambient shadow */
 [data-testid="stChatMessage"]:nth-child(odd) {
     background: var(--surface) !important;
     border-color: var(--surface-border) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.26) !important;
     color: var(--ink) !important;
 }
 
@@ -374,17 +414,17 @@
     border-color: var(--surface-border-hover) !important;
 }
 
-/* Avatar discs tuned to the night palette */
+/* Avatar discs tuned to the forest palette */
 [data-testid="stChatMessageAvatarUser"] {
-    background: rgba(61, 90, 254, 0.20) !important;
-    color: #AFC0FF !important;
-    border: 1px solid rgba(90, 120, 255, 0.35) !important;
+    background: rgba(126, 178, 196, 0.18) !important;
+    color: #A8C2CC !important;
+    border: 1px solid rgba(126, 178, 196, 0.36) !important;
 }
 
 [data-testid="stChatMessageAvatarAssistant"] {
     background: var(--accent-soft) !important;
     color: var(--accent) !important;
-    border: 1px solid rgba(149, 255, 60, 0.30) !important;
+    border: 1px solid rgba(95, 243, 200, 0.30) !important;
 }
 
 [data-testid="stChatMessageAvatarUser"] svg,
@@ -403,6 +443,13 @@
     color: var(--ink) !important;
 }
 
+/* Long responses stay comfortable to read */
+[data-testid="stChatMessage"] p,
+[data-testid="stChatMessage"] li {
+    font-size: 15px !important;
+    line-height: 1.65 !important;
+}
+
 /* ═══════════════════════════════════════════════════════
    Source & Citation Chips
    ═══════════════════════════════════════════════════════ */
@@ -411,17 +458,17 @@
     padding: 3px 10px;
     margin: 3px 4px;
     border-radius: var(--radius-pill);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Share Tech Mono', 'JetBrains Mono', monospace;
     font-size: 12px;
     background: var(--accent-soft);
-    color: #C2FF8F;
-    border: 1px solid rgba(149, 255, 60, 0.22);
+    color: #9BF6DE;
+    border: 1px solid rgba(95, 243, 200, 0.24);
     transition: all var(--transition-fast);
 }
 
 .source-chip:hover {
-    background: rgba(149, 255, 60, 0.18);
-    border-color: rgba(149, 255, 60, 0.42);
+    background: rgba(95, 243, 200, 0.18);
+    border-color: rgba(95, 243, 200, 0.44);
 }
 
 .inline-citation {
@@ -429,18 +476,18 @@
     padding: 1px 6px;
     margin: 0 2px;
     border-radius: 4px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Share Tech Mono', 'JetBrains Mono', monospace;
     font-size: 11.5px;
     background: var(--accent-soft);
-    color: #C2FF8F;
-    border: 1px solid rgba(149, 255, 60, 0.22);
+    color: #9BF6DE;
+    border: 1px solid rgba(95, 243, 200, 0.24);
 }
 
 /* ═══════════════════════════════════════════════════════
    Chat Input & Bottom Bar
    ═══════════════════════════════════════════════════════ */
 [data-testid="stBottom"] {
-    background: linear-gradient(180deg, rgba(10, 16, 32, 0) 0%, var(--page-bg) 45%) !important;
+    background: linear-gradient(180deg, rgba(3, 10, 17, 0) 0%, rgba(3, 10, 17, 0.55) 55%, rgba(3, 10, 17, 0.72) 100%) !important;
     padding-bottom: 1.25rem !important;
     padding-top: 1rem !important;
     z-index: 99 !important;
@@ -454,7 +501,7 @@
     border-radius: var(--radius-pill) !important;
     background: var(--surface) !important;
     border: 1px solid var(--surface-border) !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32) !important;
     transition: border-color var(--transition-fast), box-shadow var(--transition-fast) !important;
     max-width: 860px !important;
     margin: 0 auto !important;
@@ -484,17 +531,62 @@
 }
 
 /* ═══════════════════════════════════════════════════════
+   Interface Typography — Share Tech Mono everywhere
+   Streamlit paints Source Sans Pro onto the wrapper it
+   injects around every markdown block, and onto its own
+   form controls. Pull both back to the mono stack.
+   ═══════════════════════════════════════════════════════ */
+.stMarkdown > div {
+    font-family: inherit !important;
+}
+
+.stApp input,
+.stApp textarea,
+.stApp button,
+.stApp [role="button"] {
+    font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace !important;
+}
+
+/* Streamlit also paints Source Sans Pro on the wrapper <div>/<span> it
+   nests inside labels, buttons and summaries — follow those down too.
+   The dialog portal lives outside .stApp, so scope it explicitly. */
+.stApp p,
+.stApp label,
+.stApp summary,
+.stApp button div,
+.stApp label div,
+.stApp summary span,
+.stApp [role="button"] div,
+[data-testid="stDialog"] p,
+[data-testid="stDialog"] label,
+[data-testid="stDialog"] h1,
+[data-testid="stDialog"] h2,
+[data-testid="stDialog"] h3,
+[data-testid="stDialog"] h4,
+[data-testid="stDialog"] span,
+[data-testid="stDialog"] div {
+    font-family: 'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace !important;
+}
+
+/* ═══════════════════════════════════════════════════════
    Code Typography
    ═══════════════════════════════════════════════════════ */
 code:not(pre code),
 .stMarkdown code:not(pre code) {
     font-family: 'JetBrains Mono', monospace !important;
     font-size: 13px !important;
-    background: rgba(149, 255, 60, 0.08) !important;
-    color: #C6FF9A !important;
+    background: rgba(95, 243, 200, 0.10) !important;
+    color: #9BF6DE !important;
     border-radius: 4px !important;
     padding: 2px 6px !important;
-    border: 1px solid rgba(149, 255, 60, 0.18) !important;
+    border: 1px solid rgba(95, 243, 200, 0.20) !important;
+}
+
+/* Fenced code blocks stay on the code font */
+.stMarkdown pre,
+.stMarkdown pre code,
+[data-testid="stMarkdownPre"] {
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -527,19 +619,19 @@ code:not(pre code),
 }
 
 .hero-orb-idle {
-    background: radial-gradient(circle at 35% 30%, #E8FFC7, #95FF3C 48%, #4E9E16 100%);
+    background: radial-gradient(circle at 35% 30%, #93C5FD, #60A5FA 50%, #2563EB 100%);
     box-shadow:
-        0 12px 36px rgba(149, 255, 60, 0.24),
-        0 4px 12px rgba(149, 255, 60, 0.16),
-        inset 0 2px 6px rgba(255, 255, 255, 0.55);
+        0 12px 36px rgba(37, 99, 235, 0.25),
+        0 4px 12px rgba(37, 99, 235, 0.15),
+        inset 0 2px 6px rgba(255, 255, 255, 0.6);
 }
 
 .hero-orb-active {
-    background: radial-gradient(circle at 35% 30%, #FFF3C4, #F5CB4C 50%, #C98A12 100%);
+    background: radial-gradient(circle at 35% 30%, #6EE7B7, #3B82F6 55%, #1D4ED8 100%);
     box-shadow:
-        0 14px 42px rgba(245, 200, 76, 0.30),
-        0 6px 16px rgba(245, 200, 76, 0.18),
-        inset 0 2px 8px rgba(255, 255, 255, 0.55);
+        0 14px 42px rgba(37, 99, 235, 0.32),
+        0 6px 16px rgba(110, 231, 183, 0.20),
+        inset 0 2px 8px rgba(255, 255, 255, 0.7);
 }
 
 .hero-orb-inner {
@@ -575,22 +667,23 @@ code:not(pre code),
 }
 
 .hero-orb-idle::after {
-    background: radial-gradient(circle, rgba(194, 255, 143, 0.8), transparent);
+    background: radial-gradient(circle, rgba(191, 219, 254, 0.8), transparent);
 }
 
 .hero-orb-active::after {
-    background: radial-gradient(circle, rgba(255, 236, 170, 0.8), transparent);
+    background: radial-gradient(circle, rgba(167, 243, 208, 0.8), transparent);
 }
 
 /* ═══════════════════════════════════════════════════════
    Hero Typography
    ═══════════════════════════════════════════════════════ */
 .hero-title {
-    font-size: 38px;
-    font-weight: 800;
+    font-family: 'VT323', 'Share Tech Mono', monospace;
+    font-size: 56px;
+    font-weight: 400;
     color: var(--ink);
-    letter-spacing: -0.04em;
-    line-height: 1.1;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
     margin: 0 auto 1rem auto;
     animation: fade-in-up 0.6s var(--ease-out-expo) 0.1s both;
 }
@@ -615,7 +708,7 @@ code:not(pre code),
     border-radius: var(--radius-card);
     display: inline-block;
     background: var(--surface);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -631,31 +724,14 @@ code:not(pre code),
     border: 1px solid var(--surface-border) !important;
     color: var(--ink) !important;
     border-radius: var(--radius-card) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.26) !important;
 }
 
 [data-testid="stHorizontalBlock"] .stButton>button:hover {
     background: var(--surface-hover) !important;
     border-color: var(--surface-border-hover) !important;
     transform: translateY(-2px) !important;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38) !important;
-}
-
-/* ═══════════════════════════════════════════════════════
-   Feedback Widget
-   ═══════════════════════════════════════════════════════ */
-[data-testid="stFeedback"] button {
-    background: transparent !important;
-    border: 1px solid var(--surface-border) !important;
-    border-radius: 8px !important;
-    transition: all var(--transition-fast) !important;
-    opacity: 0.6;
-}
-
-[data-testid="stFeedback"] button:hover {
-    opacity: 1;
-    border-color: var(--accent) !important;
-    background: var(--accent-soft) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34) !important;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -665,7 +741,7 @@ code:not(pre code),
     background: var(--surface) !important;
     border: 1px solid var(--surface-border) !important;
     border-radius: var(--radius-card) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.26) !important;
     color: var(--ink) !important;
 }
 
@@ -673,7 +749,7 @@ code:not(pre code),
     background: var(--surface) !important;
     border: 1px solid var(--surface-border) !important;
     border-radius: var(--radius-card) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.26) !important;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -727,12 +803,12 @@ code:not(pre code),
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #33477A;
+    background: rgba(126, 178, 196, 0.42);
     border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #4A6299;
+    background: rgba(146, 205, 222, 0.62);
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -752,7 +828,7 @@ code:not(pre code),
     }
 
     .hero-title {
-        font-size: 36px !important;
+        font-size: 46px !important;
     }
 }
 
@@ -769,6 +845,6 @@ code:not(pre code),
     }
 
     .hero-title {
-        font-size: 28px !important;
+        font-size: 36px !important;
     }
 }

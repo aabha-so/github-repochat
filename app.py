@@ -533,8 +533,6 @@ if st.session_state.index_path:
                     f'<div style="margin-top: 14px;"><div style="font-size: 11px; font-weight: 600; color: var(--ink-tertiary); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px;">Sources</div>{chips_html}</div>',
                     unsafe_allow_html=True
                 )
-            if msg["role"] == "assistant":
-                st.feedback("thumbs", key=f"fb_{i}")
     prompt = st.chat_input("Ask about this repository...")
 
 # ──────────────────────────────────────────────
