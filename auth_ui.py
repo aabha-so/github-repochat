@@ -8,6 +8,8 @@ All credentials are validated by the unchanged ``auth.py`` module
 (SQLite + bcrypt). This file only provides the presentation layer.
 """
 
+import base64
+import io
 from pathlib import Path
 
 import streamlit as st
@@ -21,8 +23,7 @@ from auth import create_user, verify_user
 _ROOT = Path(__file__).resolve().parent
 _STATIC = _ROOT / "static"
 
-# Streamlit serves ./static at /app/static/<name> when
-# server.enableStaticServing is enabled in .streamlit/config.toml.
+# Preferred wallpaper names; falls back to any image in ./static.
 _WALLPAPER_CANDIDATES = (
     "night_cat_wallpaper_4k_3840x2160.png",
     "cat_wallpaper.jpg",
@@ -36,19 +37,58 @@ _WALLPAPER_CANDIDATES = (
 _IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".avif")
 
 
-def _wallpaper_url() -> str | None:
-    """Return the served URL of the wallpaper, or None if absent."""
+def _wallpaper_path() -> Path | None:
+    """Return the wallpaper file, or None if absent."""
     for name in _WALLPAPER_CANDIDATES:
-        if (_STATIC / name).is_file():
-            return f"/app/static/{name}"
+        candidate = _STATIC / name
+        if candidate.is_file():
+            return candidate
 
     # Any other image the user drops into static/ is used as the wallpaper.
     if _STATIC.is_dir():
         for path in sorted(_STATIC.iterdir()):
             if path.is_file() and path.suffix.lower() in _IMAGE_SUFFIXES:
-                return f"/app/static/{path.name}"
+                return path
 
     return None
+
+
+@st.cache_data(show_spinner=False)
+def _wallpaper_data_uri(path_str: str, mtime: float) -> str | None:
+    """Inline the wallpaper so it does not depend on static file serving.
+
+    Requesting ``/app/static/<name>`` works locally, but some hosts (notably
+    Community Cloud proxies) answer that path with the app shell instead of
+    the image, leaving the login background empty. A data URI travels with
+    the page and always renders.
+    """
+    del mtime  # part of the cache key only
+
+    try:
+        from PIL import Image
+
+        image = Image.open(path_str).convert("RGB")
+        image.thumbnail((1920, 1920), Image.LANCZOS)
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG", quality=84, optimize=True, progressive=True)
+        encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+        return f"data:image/jpeg;base64,{encoded}"
+    except Exception:
+        # No Pillow or an odd format: inline the original bytes instead.
+        try:
+            with open(path_str, "rb") as handle:
+                raw = handle.read()
+        except OSError:
+            return None
+        mime = "image/png" if path_str.lower().endswith(".png") else "image/jpeg"
+        return f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
+
+
+def _wallpaper_source() -> str | None:
+    path = _wallpaper_path()
+    if path is None:
+        return None
+    return _wallpaper_data_uri(str(path), path.stat().st_mtime)
 
 
 # ──────────────────────────────────────────────
@@ -56,7 +96,7 @@ def _wallpaper_url() -> str | None:
 # so the dashboard is untouched)
 # ──────────────────────────────────────────────
 def _inject_style() -> None:
-    url = _wallpaper_url()
+    url = _wallpaper_source()
     if url:
         background = (
             f"background-image: url('{url}') !important;"
