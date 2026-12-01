@@ -4,7 +4,7 @@ Flow: route -> retrieve -> grade -> (generate | rewrite -> retrieve -> generate)
 Router & Grade use no LLM. Query rewritten at most once. Memory via MemorySaver.
 """
 
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 from chromadb.api.models.Collection import Collection
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
@@ -26,6 +26,8 @@ class AgentState(TypedDict):
     is_direct: bool
     rewrite_count: int
     answer: str
+    top_k: NotRequired[int]
+    answer_style: NotRequired[str]
 
 
 def route_node(state: AgentState) -> dict[str, Any]:
@@ -43,7 +45,8 @@ def retrieve_node(state: AgentState) -> dict[str, Any]:
         settings=Settings(anonymized_telemetry=False),
     )
     collection = client.get_or_create_collection(name="repo_chunks")
-    chunks = hybrid_search(state["query"], collection, top_k=5)
+    top_k = int(state.get("top_k", 5) or 5)
+    chunks = hybrid_search(state["query"], collection, top_k=top_k)
     serialized = [
         {"chunk_id": c.chunk_id, "text": c.text, "file_path": c.file_path,
          "language": c.language, "heading": c.heading, "score": c.score}
@@ -85,9 +88,12 @@ def generate_node(state: AgentState) -> dict[str, Any]:
         )
         for c in raw_chunks
     ]
+    top_k = int(state.get("top_k", 5) or 5)
+    answer_style = state.get("answer_style", "Concise") or "Concise"
     prompt = build_rag_prompt(
         query=state["original_query"], chunks=chunks,
-        chat_history=state.get("chat_history", []), max_chunks=5, max_turns=4
+        chat_history=state.get("chat_history", []), max_chunks=top_k, max_turns=4,
+        answer_style=answer_style,
     )
     return {"answer": ask_gemini(prompt)}
 
